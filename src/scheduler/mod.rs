@@ -403,7 +403,9 @@ impl PerCoreScheduler {
 	#[cfg(not(feature = "smp"))]
 	pub fn custom_wakeup(&mut self, task: TaskHandle) {
 		without_interrupts(|| {
-			let task = self.blocked_tasks.custom_wakeup(task);
+			let Some(task) = self.blocked_tasks.custom_wakeup(task) else {
+				return;
+			};
 			self.ready_queue.push(task);
 		});
 	}
@@ -412,7 +414,9 @@ impl PerCoreScheduler {
 	pub fn custom_wakeup(&mut self, task: TaskHandle) {
 		if task.get_core_id() == self.core_id {
 			without_interrupts(|| {
-				let task = self.blocked_tasks.custom_wakeup(task);
+				let Some(task) = self.blocked_tasks.custom_wakeup(task) else {
+					return;
+				};
 				self.ready_queue.push(task);
 			});
 		} else {
@@ -695,8 +699,9 @@ impl PerCoreScheduler {
 		let mut input_locked = CoreLocal::get().scheduler_input.lock();
 
 		while let Some(task) = input_locked.wakeup_tasks.pop_front() {
-			let task = self.blocked_tasks.custom_wakeup(task);
-			self.ready_queue.push(task);
+			if let Some(task) = self.blocked_tasks.custom_wakeup(task) {
+				self.ready_queue.push(task);
+			}
 		}
 
 		while let Some(new_task) = input_locked.new_tasks.pop_front() {

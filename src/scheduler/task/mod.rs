@@ -617,7 +617,9 @@ impl BlockedTaskQueue {
 	}
 
 	/// Manually wake up a blocked task.
-	pub fn custom_wakeup(&mut self, task: TaskHandle) -> Rc<RefCell<Task>> {
+	///
+	/// Returns `None` if the task is not blocked.
+	pub fn custom_wakeup(&mut self, task: TaskHandle) -> Option<Rc<RefCell<Task>>> {
 		let mut first_task = true;
 		let mut cursor = self.list.cursor_front_mut();
 
@@ -665,14 +667,14 @@ impl BlockedTaskQueue {
 				// Wake it up.
 				Self::mark_ready(&task_ref);
 
-				return task_ref;
+				return Some(task_ref);
 			}
 
 			first_task = false;
 			cursor.move_next();
 		}
 
-		unreachable!();
+		None
 	}
 
 	/// Wakes up all tasks whose wakeup time has elapsed.
