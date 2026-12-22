@@ -314,6 +314,20 @@ impl<'a> NetworkInterface<'a> {
 		(self.sockets.get_mut(handle), self.iface.context())
 	}
 
+	/// Whether a UDP socket is bound to `endpoint`'s port, at an address that
+	/// overlaps its own.
+	#[cfg(feature = "udp")]
+	pub(crate) fn is_udp_bound(&self, endpoint: smoltcp::wire::IpListenEndpoint) -> bool {
+		self.sockets.iter().any(|(_, socket)| {
+			let smoltcp::socket::Socket::Udp(socket) = socket else {
+				return false;
+			};
+			let bound = socket.endpoint();
+			bound.port == endpoint.port
+				&& (bound.addr.is_none() || endpoint.addr.is_none() || bound.addr == endpoint.addr)
+		})
+	}
+
 	pub(crate) fn destroy_socket(&mut self, handle: Handle) {
 		// This deallocates the socket's buffers
 		self.sockets.remove(handle);

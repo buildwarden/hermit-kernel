@@ -128,11 +128,23 @@ impl ObjectInterface for Socket {
 			return Err(Errno::Io);
 		};
 
+		{
+			let mut guard = NIC.lock();
+			let nic = guard.as_nic_mut().unwrap();
+			// smoltcp would bind both, and give the older all that comes.
+			if endpoint.port != 0 && nic.is_udp_bound(endpoint) {
+				return Err(Errno::Addrinuse);
+			}
+			nic.get_mut_socket::<udp::Socket<'_>>(self.handle)
+				.bind(endpoint)
+				.map_err(|_| Errno::Addrinuse)?;
+		}
+
 		self.local_endpoint.port = endpoint.port;
 		if let Some(addr) = endpoint.addr {
 			self.local_endpoint.addr = addr;
 		}
-		self.with(|socket| socket.bind(endpoint).map_err(|_| Errno::Addrinuse))
+		Ok(())
 	}
 
 	async fn connect(&mut self, endpoint: Endpoint) -> io::Result<()> {
