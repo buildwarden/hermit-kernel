@@ -36,6 +36,7 @@ blocks the relay.
 | `a44e064` fix(scheduler): hold interrupts off while a new task is queued | Upstream-bound | Not submitted | A task woken by an interrupt while `spawn` queued another was lost, and never ran again |
 | `5a1dee9` fix(scheduler): arm the timer for the earliest task also before an untimed one | Upstream-bound | Not submitted; `main` reworked the timers in `1fccb87` | `2650885` missed a task inserted before one that waits without a deadline: a 100 ms sleep took 3 s |
 | `ab4891e` fix(x86_64): switch the FPU state with the task, not at its first use | Deviation | Not submitted | QEMU's emulated SHA instructions do not raise the fault the lazy switch waits for, so digests came out wrong. Costs a save and a restore at each switch between tasks |
+| `95121e6` fix(x86_64): leave CR0.TS clear, so that the FPU switch does not trap | Deviation | Not submitted | Completes `ab4891e`: under KVM its first switch panicked |
 | `d831a24` fix(tcp): do not wait in connect() on a non-blocking socket | Upstream-bound | Not submitted | An address that never answers held the caller and 128 KiB of buffers for good |
 | `d355430` fix(pci): configure legacy interrupts level triggered and active low | Upstream-bound | On `main`, `5cf80eb` | Two devices on one interrupt line, as QEMU's q35 wires slots 2 and 3, could stop being served |
 | `5a03ca6` fix(aarch64/pci): apply the devicetree's interrupt-map-mask | Upstream-bound | Not submitted | On QEMU's virt machine a device past slot 3 got no interrupt |
