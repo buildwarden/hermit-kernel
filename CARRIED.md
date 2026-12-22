@@ -8,7 +8,8 @@ commits BuildWarden carries for its relay
 Each carried commit is one of two classes:
 
 - **Upstream-bound:** meant for `hermit-os/kernel`, and dropped once it
-  lands there.
+  lands there. A fix taken from its `main` is one of these: it is dropped at
+  the first release that has it.
 - **Deviation:** carried by design, whether or not upstream takes it.
 
 On each upstream release, a new `bw/<tag>` is cut from the release tag and
@@ -26,6 +27,11 @@ blocks the relay.
 | `d4c0f8c` virtio-net: survive VZ's file handle attachment | Upstream-bound | Not submitted | 1530-byte receive buffers, and no `todo!()` on configuration interrupts |
 | `2f5029d` net: packet sockets for a device kept from the network stack | Deviation | Not submitted | `HERMIT_RAW_MAC` and `AF_PACKET` sockets: the relay's build link |
 | `62346b3` tcp: implement shutdown(), and let half-closed sockets read and write | Upstream-bound | Not submitted | TCP half-close |
+| `9176126` fix(eventfd): wake all registered pollers on write, not just one | Upstream-bound | On `main`, `de2cf51` | A write woke only the oldest waiter, often one whose wait was over, so a thread in `poll` slept on |
+| `a8b3fe9` fix(eventfd): do not lose wakeups when the state lock is contended | Upstream-bound | On `main`, `4820ad9` | A wait or write that met a held lock was never polled again |
+| `250e559` fix(executor): use an absolute deadline for block_on timeouts | Upstream-bound | On `main`, `cee0d2f` | An idle `poll` with a timeout never returned |
+| `f0e7a8d` fix(scheduler): ignore wakeups of tasks that are not blocked | Upstream-bound | On `main`, `7484e5e` | A timed wait woken as it expired panicked the kernel |
+| `2650885` fix(scheduler): keep the timer at the earliest task's wake-up time | Upstream-bound | Fixed on `main` by a rework of the timers, `1fccb87` | A task blocking with a later deadline than the others delayed their wake-ups |
 
 Not carried: the boot-tracing patch used to find the VZ fixes
 (`spike/patches/kernel-vz-tracing-wip.patch` in buildwarden-relay). It is a
