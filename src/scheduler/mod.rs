@@ -23,7 +23,7 @@ use crate::arch::core_local::*;
 #[cfg(target_arch = "riscv64")]
 use crate::arch::switch::switch_to_task;
 #[cfg(target_arch = "x86_64")]
-use crate::arch::switch::{switch_to_fpu_owner, switch_to_task};
+use crate::arch::switch::switch_to_fpu_owner;
 use crate::arch::{get_processor_count, interrupts};
 use crate::errno::Errno;
 use crate::fd::{ObjectInterface, RawFd};
@@ -120,14 +120,15 @@ impl PerCoreSchedulerExt for &mut PerCoreScheduler {
 				)
 			};
 
-			if is_idle || Rc::ptr_eq(&self.current_task, &self.fpu_owner) {
-				unsafe {
-					switch_to_fpu_owner(last_stack_pointer, new_stack_pointer.as_u64() as usize);
-				}
-			} else {
-				unsafe {
-					switch_to_task(last_stack_pointer, new_stack_pointer.as_u64() as usize);
-				}
+			// The FPU state goes with the task here, not at its first use of the
+			// FPU: not every emulator raises #NM for every instruction that uses
+			// it. QEMU's SHA instructions do not. The idle task uses none of it.
+			if !is_idle {
+				self.fpu_switch();
+			}
+
+			unsafe {
+				switch_to_fpu_owner(last_stack_pointer, new_stack_pointer.as_u64() as usize);
 			}
 		});
 	}

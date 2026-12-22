@@ -1,7 +1,5 @@
 use core::arch::naked_asm;
 
-use x86_64::registers::control::Cr0Flags;
-
 use crate::set_current_kernel_stack;
 
 #[cfg(not(feature = "common-os"))]
@@ -165,29 +163,6 @@ macro_rules! restore_context {
 			"#
 		)
 	};
-}
-
-#[unsafe(naked)]
-pub(crate) unsafe extern "C" fn switch_to_task(_old_stack: *mut usize, _new_stack: usize) {
-	// `old_stack` is in `rdi` register
-	// `new_stack` is in `rsi` register
-
-	naked_asm!(
-		save_context!(),
-		// Store the old `rsp` behind `old_stack`
-		"mov [rdi], rsp",
-		// Set `rsp` to `new_stack`
-		"mov rsp, rsi",
-		// Set task switched flag
-		"mov rax, cr0",
-		"or rax, {task_switched}",
-		"mov cr0, rax",
-		// Set stack pointer in TSS
-		"call {set_current_kernel_stack}",
-		restore_context!(),
-		task_switched = const Cr0Flags::TASK_SWITCHED.bits(),
-		set_current_kernel_stack = sym set_current_kernel_stack,
-	);
 }
 
 /// Performs a context switch to an idle task or a task, which already is owner
