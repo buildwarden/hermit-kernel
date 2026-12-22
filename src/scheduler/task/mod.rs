@@ -610,7 +610,11 @@ impl BlockedTaskQueue {
 				cursor.move_next();
 			}
 
-			set_oneshot_timer();
+			// The timer is the earliest task's, and this task comes after every
+			// other: arm it only if there is no other.
+			if self.list.is_empty() {
+				set_oneshot_timer();
+			}
 		}
 
 		self.list.push_back(new_node);
