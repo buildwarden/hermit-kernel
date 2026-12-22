@@ -288,7 +288,9 @@ impl PerCoreScheduler {
 			#[cfg(not(feature = "smp"))]
 			if core_id == 0 {
 				let task = Rc::new(RefCell::new(Task::from(new_task)));
-				core_scheduler().ready_queue.push(task);
+				// Interrupts push to the queue too. With `smp` the lock above
+				// holds them off.
+				without_interrupts(|| core_scheduler().ready_queue.push(task));
 				false
 			} else {
 				panic!("Invalid core_id {}!", core_id)
