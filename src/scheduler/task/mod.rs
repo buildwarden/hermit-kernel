@@ -582,39 +582,22 @@ impl BlockedTaskQueue {
 		// Shall the task automatically be woken up after a certain time?
 		if let Some(wt) = wakeup_time {
 			let mut cursor = self.list.cursor_front_mut();
-			let set_oneshot_timer = || {
-				#[cfg(not(feature = "net"))]
-				arch::set_oneshot_timer(wakeup_time);
-				#[cfg(feature = "net")]
-				match self.network_wakeup_time {
-					Some(time) => {
-						if time > wt {
-							arch::set_oneshot_timer(wakeup_time);
-						} else {
-							arch::set_oneshot_timer(self.network_wakeup_time);
-						}
-					}
-					_ => arch::set_oneshot_timer(wakeup_time),
-				}
-			};
-
 			while let Some(node) = cursor.current() {
-				let node_wakeup_time = node.wakeup_time;
-				if node_wakeup_time.is_none() || wt < node_wakeup_time.unwrap() {
-					cursor.insert_before(new_node);
-
-					set_oneshot_timer();
-					return;
+				if node.wakeup_time.is_none_or(|node_wt| wt < node_wt) {
+					break;
 				}
 
 				cursor.move_next();
 			}
+			// At the end of the list, this appends.
+			cursor.insert_before(new_node);
 
-			// The timer is the earliest task's, and this task comes after every
-			// other: arm it only if there is no other.
-			if self.list.is_empty() {
-				set_oneshot_timer();
-			}
+			// The timer is for the first in the list, which need not be this task.
+			let first = self.list.front().and_then(|node| node.wakeup_time);
+			#[cfg(feature = "net")]
+			let first = first.into_iter().chain(self.network_wakeup_time).min();
+			arch::set_oneshot_timer(first);
+			return;
 		}
 
 		self.list.push_back(new_node);
