@@ -801,8 +801,10 @@ pub fn configure() {
 			flags.insert(Cr0Flags::MONITOR_COPROCESSOR | Cr0Flags::NUMERIC_ERROR);
 			flags.remove(Cr0Flags::EMULATE_COPROCESSOR);
 
-			// if set, the first FPU access will trigger interrupt 7.
-			flags.insert(Cr0Flags::TASK_SWITCHED);
+			// If set, the next FPU access raises #NM. The FPU state is switched with
+			// the task, and that switch itself is such an access: XSAVE raises it on
+			// a real CPU, though not under QEMU's emulation.
+			flags.remove(Cr0Flags::TASK_SWITCHED);
 
 			// Prevent writes to read-only pages in Ring 0.
 			flags.insert(Cr0Flags::WRITE_PROTECT);

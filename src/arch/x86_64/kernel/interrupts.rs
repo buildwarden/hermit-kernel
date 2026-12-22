@@ -242,19 +242,9 @@ extern "x86-interrupt" fn invalid_opcode_exception(stack_frame: ExceptionStackFr
 
 extern "x86-interrupt" fn device_not_available_exception(stack_frame: ExceptionStackFrame) {
 	swapgs(&stack_frame);
-	// We set the CR0_TASK_SWITCHED flag at boot. This causes the "Device Not Available"
-	// Exception (int #7) to be thrown as soon as the FPU is used for the first time.
-
-	increment_irq_counter(7);
-
-	// Clear CR0_TASK_SWITCHED so this doesn't happen again.
-	unsafe {
-		asm!("clts", options(nomem, nostack));
-	}
-
-	// Let the scheduler set up the FPU for the current task.
-	core_scheduler().fpu_switch();
-	swapgs(&stack_frame);
+	// The FPU state is switched with the task, so CR0.TS is never set.
+	error!("Device Not Available (#NM) Exception: {stack_frame:#?}");
+	scheduler::abort();
 }
 
 extern "x86-interrupt" fn invalid_tss_exception(stack_frame: ExceptionStackFrame, _code: u64) {
