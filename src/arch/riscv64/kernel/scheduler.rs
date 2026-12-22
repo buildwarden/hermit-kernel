@@ -331,8 +331,9 @@ unsafe extern "C" fn task_start(func: extern "C" fn(usize), arg: usize, user_sta
 
 pub fn timer_handler() {
 	//increment_irq_counter(apic::TIMER_INTERRUPT_NUMBER.into());
-	core_scheduler().handle_waiting_tasks();
+	// Off first: handle_waiting_tasks sets it for the next task.
 	set_oneshot_timer(None);
+	core_scheduler().handle_waiting_tasks();
 	core_scheduler().scheduler();
 }
 

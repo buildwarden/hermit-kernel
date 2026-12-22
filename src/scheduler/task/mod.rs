@@ -513,6 +513,8 @@ pub(crate) struct BlockedTaskQueue {
 	list: LinkedList<BlockedTask>,
 	#[cfg(feature = "net")]
 	network_wakeup_time: Option<u64>,
+	/// When the One-Shot Timer fires, if it is set.
+	armed: Option<u64>,
 }
 
 impl BlockedTaskQueue {
@@ -521,6 +523,7 @@ impl BlockedTaskQueue {
 			list: LinkedList::new(),
 			#[cfg(feature = "net")]
 			network_wakeup_time: None,
+			armed: None,
 		}
 	}
 
@@ -547,6 +550,23 @@ impl BlockedTaskQueue {
 		borrowed.status = TaskStatus::Ready;
 	}
 
+	/// Has the One-Shot Timer fire at `wakeup_time` or before.
+	///
+	/// Setting it traps to the hypervisor in a virtual machine, and this runs at
+	/// every system call that waits. So a timer that fires early enough is left as
+	/// it is: `handle_waiting_tasks` then sets the next one.
+	fn arm(&mut self, wakeup_time: Option<u64>) {
+		let Some(wakeup_time) = wakeup_time else {
+			return;
+		};
+		let now = arch::processor::get_timer_ticks();
+		if self.armed.is_some_and(|at| now < at && at <= wakeup_time) {
+			return;
+		}
+		self.armed = Some(wakeup_time);
+		arch::set_oneshot_timer(Some(wakeup_time));
+	}
+
 	#[cfg(feature = "net")]
 	pub fn add_network_timer(&mut self, wakeup_time: Option<u64>) {
 		self.network_wakeup_time = wakeup_time;
@@ -558,7 +578,7 @@ impl BlockedTaskQueue {
 			(a, b) => a.or(b),
 		};
 
-		arch::set_oneshot_timer(time);
+		self.arm(time);
 	}
 
 	/// Blocks the given task for `wakeup_time` ticks, or indefinitely if None is given.
@@ -596,7 +616,7 @@ impl BlockedTaskQueue {
 			let first = self.list.front().and_then(|node| node.wakeup_time);
 			#[cfg(feature = "net")]
 			let first = first.into_iter().chain(self.network_wakeup_time).min();
-			arch::set_oneshot_timer(first);
+			self.arm(first);
 			return;
 		}
 
@@ -628,7 +648,7 @@ impl BlockedTaskQueue {
 				// next task's wakeup time (if any).
 				#[cfg(feature = "net")]
 				if first_task {
-					arch::set_oneshot_timer(cursor.current().map_or_else(
+					let next = cursor.current().map_or_else(
 						|| self.network_wakeup_time,
 						|node| match node.wakeup_time {
 							Some(wt) => {
@@ -640,15 +660,13 @@ impl BlockedTaskQueue {
 							}
 							None => self.network_wakeup_time,
 						},
-					));
+					);
+					self.arm(next);
 				}
 				#[cfg(not(feature = "net"))]
 				if first_task {
-					arch::set_oneshot_timer(
-						cursor
-							.current()
-							.map_or_else(|| None, |node| node.wakeup_time),
-					);
+					let next = cursor.current().and_then(|node| node.wakeup_time);
+					self.arm(next);
 				}
 
 				// Wake it up.
@@ -669,6 +687,9 @@ impl BlockedTaskQueue {
 	/// Should be called by the One-Shot Timer interrupt handler when the wakeup time for
 	/// at least one task has elapsed.
 	pub fn handle_waiting_tasks(&mut self, ready_queue: &mut PriorityTaskQueue) {
+		// The timer has fired.
+		self.armed = None;
+
 		// Get the current time.
 		let time = arch::processor::get_timer_ticks();
 
@@ -710,6 +731,11 @@ impl BlockedTaskQueue {
 			(Some(task_wt), Some(network_wt)) => Some(u64::min(task_wt, network_wt)),
 		};
 
-		arch::set_oneshot_timer(timer_wakeup_time);
+		// Set to nothing, it is turned off: on AArch64 its interrupt stays asserted
+		// until it is.
+		if timer_wakeup_time.is_none() {
+			arch::set_oneshot_timer(None);
+		}
+		self.arm(timer_wakeup_time);
 	}
 }
