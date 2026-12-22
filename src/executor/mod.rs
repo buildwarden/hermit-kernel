@@ -233,6 +233,10 @@ where
 				}
 
 				backoff.reset();
+			} else {
+				// The network has something to do shortly, so this task keeps
+				// polling it, but not at the cost of one that can run.
+				core_local::core_scheduler().reschedule();
 			}
 		} else {
 			backoff.snooze();
