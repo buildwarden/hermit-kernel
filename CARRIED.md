@@ -32,6 +32,8 @@ blocks the relay.
 | `250e559` fix(executor): use an absolute deadline for block_on timeouts | Upstream-bound | On `main`, `cee0d2f` | An idle `poll` with a timeout never returned |
 | `f0e7a8d` fix(scheduler): ignore wakeups of tasks that are not blocked | Upstream-bound | On `main`, `7484e5e` | A timed wait woken as it expired panicked the kernel |
 | `2650885` fix(scheduler): keep the timer at the earliest task's wake-up time | Upstream-bound | Fixed on `main` by a rework of the timers, `1fccb87` | A task blocking with a later deadline than the others delayed their wake-ups |
+| `fc4be4c` fix(udp): refuse to bind a port that another socket has | Upstream-bound | Not submitted | Two sockets could bind one port, and the older took every datagram: a DNS answer was lost |
+| `a44e064` fix(scheduler): hold interrupts off while a new task is queued | Upstream-bound | Not submitted | A task woken by an interrupt while `spawn` queued another was lost, and never ran again |
 
 Not carried: the boot-tracing patch used to find the VZ fixes
 (`spike/patches/kernel-vz-tracing-wip.patch` in buildwarden-relay). It is a
