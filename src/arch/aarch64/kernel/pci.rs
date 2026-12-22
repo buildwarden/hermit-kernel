@@ -140,6 +140,12 @@ fn detect_interrupt(
 
 	// let interrupt_cells = fdt.find_node("/intc").unwrap().interrupt_cells().unwrap();
 
+	// The map repeats after a few slots: only the bits of the mask select an entry.
+	let mask = pci_node
+		.property("interrupt-map-mask")
+		.and_then(|mask| mask.value.first_chunk().copied())
+		.map_or(u32::MAX, u32::from_be_bytes);
+
 	let mut residual_slice = pci_node.property("interrupt-map").unwrap().value;
 	let mut value_slice;
 	while !residual_slice.is_empty() {
@@ -190,7 +196,7 @@ fn detect_interrupt(
 
 		trace!("Interrupt type {irq_type:#x}, number {irq_number:#x} flags {irq_flags:#x}");
 
-		if high.get_bits(0..24) == addr {
+		if (high & mask).get_bits(0..24) == addr & mask {
 			pin += 1;
 			if irq_type == 0 {
 				// enable interrupt
