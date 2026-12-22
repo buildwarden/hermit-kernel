@@ -310,6 +310,12 @@ impl ObjectInterface for Socket {
 		self.with_context(|socket, cx| socket.connect(cx, endpoint, get_ephemeral_port()))
 			.map_err(|_| Errno::Io)?;
 
+		if self.is_nonblocking {
+			// The socket polls writable once connected or refused. Until then a
+			// close gives the attempt up, which smoltcp would go on with for ever.
+			return Err(Errno::Inprogress);
+		}
+
 		future::poll_fn(|cx| {
 			self.with(|socket| match socket.state() {
 				tcp::State::Closed | tcp::State::TimeWait => Poll::Ready(Err(Errno::Fault)),
