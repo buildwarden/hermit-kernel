@@ -40,6 +40,8 @@ blocks the relay.
 | `d831a24` fix(tcp): do not wait in connect() on a non-blocking socket | Upstream-bound | Not submitted | An address that never answers held the caller and 128 KiB of buffers for good |
 | `d355430` fix(pci): configure legacy interrupts level triggered and active low | Upstream-bound | On `main`, `5cf80eb` | Two devices on one interrupt line, as QEMU's q35 wires slots 2 and 3, could stop being served |
 | `5a03ca6` fix(aarch64/pci): apply the devicetree's interrupt-map-mask | Upstream-bound | Not submitted | On QEMU's virt machine a device past slot 3 got no interrupt |
+| `82cd612` fix(executor): let other tasks run while the network is polled | Upstream-bound | Not submitted | A task in `poll` held the CPU for up to 10 ms while an ACK was due: the relay answered 67 small requests a second, and 381 with this |
+| `db7fd7c` perf(scheduler): leave a timer alone that fires early enough | Upstream-bound | Not submitted | Each system call set the timer, a trap to the hypervisor: the relay's bulk throughput went from 7 to 26 MiB/s |
 
 Not carried: the boot-tracing patch used to find the VZ fixes
 (`spike/patches/kernel-vz-tracing-wip.patch` in buildwarden-relay). It is a
