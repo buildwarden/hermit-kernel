@@ -174,8 +174,12 @@ extern "C" fn initd(_arg: usize) {
 	}
 
 	// Initialize Drivers
-	drivers::init();
-	crate::executor::init();
+	// Interrupts stay off until the network stack has its device: the handlers
+	// are installed before, and a frame may arrive in between.
+	hermit_sync::without_interrupts(|| {
+		drivers::init();
+		crate::executor::init();
+	});
 
 	syscalls::init();
 	fs::init();
